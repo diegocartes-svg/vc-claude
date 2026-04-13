@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>G-Strata | Deal Flow Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<style>
+:root {
+  --bg: #0f1117;
+  --card: #1a1d27;
+  --border: #2a2d3a;
+  --text: #e4e4e7;
+  --muted: #9ca3af;
+  --accent: #6366f1;
+  --accent2: #8b5cf6;
+  --green: #22c55e;
+  --yellow: #eab308;
+  --red: #ef4444;
+  --blue: #3b82f6;
+  --cyan: #06b6d4;
+  --orange: #f97316;
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background:var(--bg); color:var(--text); min-height:100vh; }
+
+.header { padding:24px 32px; border-bottom:1px solid var(--border); display:flex; align-items:center; justify-content:space-between; }
+.header h1 { font-size:22px; font-weight:700; }
+.header h1 span { color:var(--accent); }
+.header .subtitle { color:var(--muted); font-size:13px; }
+.filters { display:flex; gap:8px; align-items:center; }
+.filters select { background:var(--card); color:var(--text); border:1px solid var(--border); padding:6px 12px; border-radius:6px; font-size:13px; cursor:pointer; }
+
+.container { padding:24px 32px; max-width:1600px; margin:0 auto; }
+
+.kpi-row { display:grid; grid-template-columns:repeat(6,1fr); gap:16px; margin-bottom:24px; }
+.kpi { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:20px; }
+.kpi .label { font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:0.5px; margin-bottom:8px; }
+.kpi .value { font-size:28px; font-weight:700; }
+.kpi .sub { font-size:12px; color:var(--muted); margin-top:4px; }
+.kpi.accent .value { color:var(--accent); }
+.kpi.green .value { color:var(--green); }
+.kpi.yellow .value { color:var(--yellow); }
+.kpi.blue .value { color:var(--blue); }
+.kpi.cyan .value { color:var(--cyan); }
+.kpi.orange .value { color:var(--orange); }
+
+.charts-row { display:grid; grid-template-columns:1fr 1fr 1fr; gap:16px; margin-bottom:24px; }
+.chart-card { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:20px; }
+.chart-card h3 { font-size:14px; font-weight:600; margin-bottom:16px; }
+
+.funnel { margin-bottom:24px; }
+.funnel-bar { display:flex; align-items:center; margin-bottom:6px; }
+.funnel-label { width:80px; font-size:13px; color:var(--muted); text-align:right; padding-right:12px; }
+.funnel-track { flex:1; height:40px; position:relative; }
+.funnel-fill { height:100%; border-radius:6px; display:flex; align-items:center; padding-left:12px; font-size:13px; font-weight:600; transition:width 0.6s ease; min-width: 40px; }
+.funnel-count { margin-left:8px; font-size:12px; color:var(--muted); }
+.funnel-amount { position:absolute; right:0; top:50%; transform:translateY(-50%); font-size:12px; color:var(--muted); }
+
+.kanban { display:grid; grid-template-columns:repeat(5,1fr); gap:12px; margin-bottom:24px; }
+.kanban-col { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:16px; min-height:120px; }
+.kanban-col h4 { font-size:13px; font-weight:600; margin-bottom:12px; display:flex; justify-content:space-between; align-items:center; }
+.kanban-col h4 .badge { background:var(--border); padding:2px 8px; border-radius:10px; font-size:11px; }
+.kanban-card { background:var(--bg); border:1px solid var(--border); border-radius:8px; padding:10px 12px; margin-bottom:8px; cursor:pointer; transition:border-color 0.2s; }
+.kanban-card:hover { border-color:var(--accent); }
+.kanban-card .card-name { font-size:13px; font-weight:600; margin-bottom:4px; }
+.kanban-card .card-meta { font-size:11px; color:var(--muted); display:flex; justify-content:space-between; }
+.kanban-card .card-score { font-size:11px; font-weight:600; }
+.score-high { color:var(--green); }
+.score-mid { color:var(--yellow); }
+.score-low { color:var(--orange); }
+
+.table-section { background:var(--card); border:1px solid var(--border); border-radius:12px; padding:20px; margin-bottom:24px; }
+.table-section h3 { font-size:14px; font-weight:600; margin-bottom:16px; }
+.table-controls { display:flex; gap:8px; margin-bottom:16px; }
+.table-controls input { background:var(--bg); color:var(--text); border:1px solid var(--border); padding:8px 12px; border-radius:6px; font-size:13px; flex:1; max-width:300px; }
+table { width:100%; border-collapse:collapse; font-size:13px; }
+thead th { text-align:left; padding:10px 12px; border-bottom:2px solid var(--border); color:var(--muted); font-size:11px; text-transform:uppercase; letter-spacing:0.5px; cursor:pointer; white-space:nowrap; user-select:none; }
+thead th:hover { color:var(--text); }
+tbody td { padding:10px 12px; border-bottom:1px solid var(--border); }
+tbody tr:hover { background:rgba(99,102,241,0.05); }
+.pill { display:inline-block; padding:2px 8px; border-radius:10px; font-size:11px; font-weight:600; }
+.pill-p1 { background:rgba(239,68,68,0.15); color:var(--red); }
+.pill-p2 { background:rgba(234,179,8,0.15); color:var(--yellow); }
+.pill-cold { background:rgba(59,130,246,0.15); color:var(--blue); }
+.pill-warm { background:rgba(249,115,22,0.15); color:var(--orange); }
+.pill-meeting { background:rgba(139,92,246,0.15); color:var(--accent2); }
+.pill-ic { background:rgba(6,182,212,0.15); color:var(--cyan); }
+.pill-close { background:rgba(34,197,94,0.15); color:var(--green); }
+.pill-vc { background:rgba(99,102,241,0.1); color:var(--accent); }
+.pill-cvc { background:rgba(6,182,212,0.1); color:var(--cyan); }
+a { color:var(--accent); text-decoration:none; }
+a:hover { text-decoration:underline; }
+
+.modal-overlay { display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.6); z-index:1000; justify-content:center; align-items:center; }
+.modal-overlay.active { display:flex; }
+.modal { background:var(--card); border:1px solid var(--border); border-radius:16px; padding:28px; max-width:640px; width:90%; max-height:80vh; overflow-y:auto; }
+.modal h2 { font-size:18px; margin-bottom:4px; }
+.modal .modal-sub { color:var(--muted); font-size:13px; margin-bottom:20px; }
+.modal-close { float:right; background:none; border:none; color:var(--muted); font-size:20px; cursor:pointer; }
+.modal-field { margin-bottom:14px; }
+.modal-field .field-label { font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:0.5px; margin-bottom:4px; }
+.modal-field .field-value { font-size:13px; line-height:1.5; }
+.modal-grid { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+
+@media (max-width:1200px) { .kpi-row { grid-template-columns:repeat(3,1fr); } .charts-row { grid-template-columns:1fr; } .kanban { grid-template-columns:repeat(3,1fr); } }
+@media (max-width:768px) { .kpi-row { grid-template-columns:repeat(2,1fr); } .kanban { grid-template-columns:1fr; } .container { padding:16px; } }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div>
+    <h1><span>G-Strata</span> Deal Flow Dashboard</h1>
+    <div class="subtitle">Fundraising Pipeline Tracker — Seed Round</div>
+  </div>
+  <div class="filters">
+    <select id="filterTier"><option value="">All Tiers</option><option value="1">Tier 1</option><option value="2">Tier 2</option></select>
+    <select id="filterGroup"><option value="">All Groups</option></select>
+    <select id="filterOwner"><option value="">All Owners</option></select>
+  </div>
+</div>
+
+<div class="container">
+  <div class="kpi-row" id="kpis"></div>
+
+  <div class="chart-card funnel">
+    <h3>Deal Funnel</h3>
+    <div id="funnelChart"></div>
+  </div>
+
+  <div class="kanban" id="kanban"></div>
+
+  <div class="charts-row">
+    <div class="chart-card"><h3>Score Distribution by Group</h3><canvas id="chartScoreGroup"></canvas></div>
+    <div class="chart-card"><h3>Pipeline by Owner</h3><canvas id="chartOwner"></canvas></div>
+    <div class="chart-card"><h3>Priority Breakdown</h3><canvas id="chartPriority"></canvas></div>
+  </div>
+
+  <div class="table-section">
+    <h3>All Investors</h3>
+    <div class="table-controls">
+      <input type="text" id="searchBox" placeholder="Search investors...">
+    </div>
+    <div style="overflow-x:auto;">
+      <table>
+        <thead>
+          <tr>
+            <th data-sort="name">Name</th>
+            <th data-sort="group">Group</th>
+            <th data-sort="tier">Tier</th>
+            <th data-sort="score">Score</th>
+            <th data-sort="priority">Priority</th>
+            <th data-sort="dealFunnel">Funnel</th>
+            <th data-sort="status">Status</th>
+            <th data-sort="owner">Owner</th>
+            <th data-sort="probability">Prob.</th>
+            <th>Next Action</th>
+          </tr>
+        </thead>
+        <tbody id="tableBody"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal" id="modal"></div>
+</div>
+
+<script>
+const DATA = [{"name": "The Engine (MIT)", "website": "https://www.engine.xyz", "group": "VC", "tier": 1, "score": 90, "priority": "P1", "status": "Warm intro pending", "dealFunnel": "Warm", "owner": "Diego", "lastTouch": "2026-05-01", "meetingDate": "2026-05-01", "nextAction": "Buscar intro MIT + enviar 1 insight técnico", "suggestedAction": "Intro", "warmIntroSource": "MIT ecosystem / founders", "introContact": null, "whyNow": "Prioridad alta este mes", "relationship": 4, "probability": 0.25, "autoScore": 70, "targetRaise": 250000, "category": "VC + platform", "location": "Cambridge (MIT spinoff)", "stageTicket": "Early-stage tough tech (ticket no siempre público)", "compatibleModel": "Tough tech / hardware+software", "thesis": "Invierte y construye “tough tech” con horizon largo", "fitGStrata": "• HaaS/híbrido natural \n\n• Validación técnica \n\n• Network MIT/industry", "risks": "• Puede pedir HQ/ops US • Time-to-scale y capex scrutiny", "comparables": "Tough tech (ej. Atlantic Quantum)", "partners": "Partners", "recentActivity": "Actividad tough-tech constante (dealflow)", "scoreRationale": "90 – Top por tolerancia hard/field + Boston/Cambridge"}, {"name": "Xylem Ventures", "website": "https://www.xylem.com/en-us/innovation/xylem-innovation-labs/", "group": "Strategic CVC", "tier": 1, "score": 90, "priority": "P1", "status": "Not contacted", "dealFunnel": "Cold", "owner": null, "lastTouch": null, "meetingDate": null, "nextAction": "Buscar entrada vía piloto / utility intro", "suggestedAction": "Outreach", "warmIntroSource": "Water industry / utilities", "introContact": null, "whyNow": "Alta prioridad estratégica en agua", "relationship": 1, "probability": 0.1, "autoScore": 45, "targetRaise": 250000, "category": "Corporate VC", "location": "Boston, MA (presencia del grupo Xylem). Empresa global líder en agua con oficinas en Boston.", "stageTicket": "Temprana (seed/Series A) (enfoque en innovación hídrica); tickets variables (invierte en fondos semilla).", "compatibleModel": "Híbrido (productos + software; Xylem apoya tecnología física y digital para agua).", "thesis": "Invierte en startups que aborden retos del agua (escasez, calidad, descarbonización) mediante tratamiento avanzado y gestión inteligente del sistema hídrico.", "fitGStrata": "- Enfoque principal en agua/infra (alineado verticalmente).\n- Apoya soluciones híbridas (ej. Flocean).\n- Acceso a red global de utilities y posibles pilotos con Xylem.", "risks": "- Enfoque muy específico en agua (no cubre minería/energía general).\n- Mucha inversión vía fondos (menos acuerdos directos).\n- Procesos corporativos lentos, papeleo riguroso.", "comparables": "Flocean (desalinización submarina, Xylem estratégico); otros ejemplos: soluciones de monitoreo y tratamiento de agua similares.", "partners": "Sivan Zamir – VP Innovación Temprana (Xylem Innovation Labs).", "recentActivity": "Jul 2024: anunció fondo corporativo de $50M para startups de agua y clima; Nov 2025: participó en ronda de Serie A de Flocean (tecnología desaladora).", "scoreRationale": "90 – Fuerte alineación vertical (agua/infra) y modelo híbrido compatible; invierte en etapa temprana; recientes inversiones relevantes; amplia red global (utilities)."}, {"name": "Flybridge", "website": "https://www.flybridge.com", "group": "VC", "tier": 1, "score": 88, "priority": "P1", "status": null, "dealFunnel": null, "owner": null, "lastTouch": null, "meetingDate": null, "nextAction": "Warm intro o outreach hiper-personalizado", "suggestedAction": "Nurture", "warmIntroSource": "Boston network / targeted outreach", "introContact": null, "whyNow": "Top seed fit para Boston este mes", "relationship": 1, "probability": 0.15, "autoScore": 49, "targetRaise": 250000, "category": "VC", "location": "Boston/Cambridge (firma histórica en Boston)", "stageTicket": "Seed; $1M–$3M", "compatibleModel": "Híbrido ok (han invertido hard/infra-adj)", "thesis": "Early-stage; fuerte en software/infra/AI; puede seguir post-Seed", "fitGStrata": "• “Ground-truth + risk reduction” encaja \n\n• Puede co-liderar • Útil para syndicate Boston", "risks": "• Puede querer enfoque AI/infra más “software-first” • Ciclos utilities largos", "comparables": "(Ejemplos varían por tesis AI/infra por año)", "partners": "GPs", "recentActivity": "Publica tesis/fondos (p.ej. “Flybridge 2025”)", "scoreRationale": "88 – Ticket Seed explícito y buen match enterprise/infra"}, {"name": "Underscore VC", "website": "https://underscore.vc", "group": "VC", "tier": 1, "score": 87, "priority": "P1", "status": null, "dealFunnel": null, "owner": null, "lastTouch": null, "meetingDate": null, "nextAction": "Warm intro o outreach hiper-personalizado", "suggestedAction": "Nurture", "warmIntroSource": "Boston network / targeted outreach", "introContact": null, "whyNow": "Top seed fit para physical AI", "relationship": 1, "probability": 0.15, "autoScore": 49, "targetRaise": 250000, "category": "VC", "location": "Boston (HQ Boston)", "stageTicket": "Seed; $1M–$3M", "compatibleModel": "Híbrido/robotics-friendly (tienen contenido sobre robotics/physical AI)", "thesis": "Comunidad+operador; Seed/Pre-Seed; fuerte en go-to-market y red", "fitGStrata": "• Buyer enterprise \n\n• Field deployment \n\n• Data moat medido", "risks": "• Puede exigir claridad de ICP y despliegue US • Unit economics HaaS", "comparables": "(Robotics/physical AI y enterprise)", "partners": "Managing Partners", "recentActivity": "Señales públicas de enfoque seed/robotics", "scoreRationale": "87 – Ticket seed perfecto + afinidad “physical AI”"}, {"name": "E14 Fund (MIT ecosystem)", "website": "https://www.e14fund.com", "group": "VC", "tier": 1, "score": 86, "priority": "P1", "status": null, "dealFunnel": null, "owner": null, "lastTouch": null, "meetingDate": null, "nextAction": "Buscar intro MIT + enviar 1 insight técnico", "suggestedAction": "Nurture", "warmIntroSource": "MIT ecosystem / founders", "introContact": null, "whyNow": "Fuerte encaje MIT deeptech", "relationship": 1, "probability": 0.15, "autoScore": 48, "targetRaise": 250000, "category": "VC", "location": "Cambridge/MIT ecosystem", "stageTicket": "Early-stage/deep tech (ticket no publicado consistentemente)", "compatibleModel": "Hardtech friendly", "thesis": "Fondo ligado a MIT contributors; foco deep tech", "fitGStrata": "• Strong for instrumentation + data moat \n\n• MIT intros", "risks": "• Puede priorizar founders/ops Boston-based", "comparables": "Deep tech MIT", "partners": "Partners", "recentActivity": "Señales públicas (MIT ILP / ecosistema)", "scoreRationale": "86 – “MIT deep tech seed” muy alineado a sensing/field"}, {"name": "Material Impact", "website": "https://materialimpact.com", "group": "VC", "tier": 1, "score": 85, "priority": "P1", "status": null, "dealFunnel": null, "owner": null, "lastTouch": null, "meetingDate": null, "nextAction": "Warm intro o outreach hiper-personalizado", "suggestedAction": "Nurture", "warmIntroSource": "Boston network / targeted outreach", "introContact": null, "whyNow": "Deep science fit para esta ronda", "relationship": 1, "probability": 0.15, "autoScore": 48, "targetRaise": 250000, "category": "VC", "location": "Boston/Cambridge (presencia fuerte Boston)", "stageTicket": "Early-stage hard science (ticket no siempre público)", "compatibleModel": "Hardware+software, industrial/science", "thesis": "“science-based ventures” con industrialization", "fitGStrata": "• Deep tech + industrial buyers \n\n\n• Helps later rounds", "risks": "• Puede empujar a US manufacturing/scale plan", "comparables": "Industrial/science", "partners": "Partners", "recentActivity": "Actividad continua en science venture", "scoreRationale": "85 – Muy buen match si posicionas “industrialized hydrogeophysics”"}, {"name": "Schneider Electric Ventures (SE Ventures)", "website": "https://www.se.com/ww/en/work/campaign/innovation/se-ventures/", "group": "Strategic CVC", "tier": 1, "score": 85, "priority": "P1", "status": null, "dealFunnel": null, "owner": null, "lastTouch": null, "meetingDate": null, "nextAction": "Buscar entrada vía piloto / utility intro", "suggestedAction": "Nurture", "warmIntroSource": "Industrial / climate network", "introContact": null, "whyNow": "Puede abrir red industrial y pilotos", "relationship": 1, "probability": 0.15, "autoScore": 48, "targetRaise": 250000, "category": "Corporate VC", "location": "Boston, MA (equipo local: por ej. Nicole Litvak, Deepak Bhandary en Boston). CVC de Schneider (gestiona €1B).", "stageTicket": "Seed a growth (enfasis en acceleración de startups climáticas). Tickets grandes (exits propias, co-inversiones).", "compatibleModel": "Híbrido (energía, automatización, industrial IoT; integra software con hardware industrial).", "thesis": "Invierten en climate tech, industrial tech y automatización energética, capitalizando en electrificación, digitalización y descarbonización.", "fitGStrata": "- Enfoque en energía, sostenibilidad e industria (alineación con temas de G-Strata en eficiencia y cambio climático).\n- Amplia red global y colaboración con Schneider (clientes, pilotajes).\n- Experiencia al escalar startups (60% alianzas comerciales con Schneider).", "risks": "- Orientado a electrificación/energía (no explícito en agua/minería).\n- Invierte en etapas más avanzadas (growth; menos seed puro).\n- Estructura grande y corporativa; competencia alta en sector cleantech.", "comparables": "Patch (software mercado de créditos de carbono); First-Street (datos climáticos); Regrow Ag (AI agrícola); Claroty (ciberseg. industrial).", "partners": "Amit Chaturvedy – Global Head & Managing Partner; Varun Jain – General Partner; Gemma Odena – Operating Partner (digital/sostenibilidad); Deepak Bhandary – VP Acelerador (Boston).", "recentActivity": "Nov 2022: lanzó Fund II €500M para clúster climático/industrial; ha invertido en startups como Patch (serie B, 2022); mantiene aceleradora global (Boston incubador).", "scoreRationale": "85 – Gran afinidad en tecnología industrial y sostenibilidad (descarbonización, electrificación); modelo híbrido apoyado (automatización+software); amplio track record y recientes fondos significativos; fuerte red Schneider."}, {"name": "Clean Energy Ventures", "website": "https://www.cleanenergyventures.com", "group": "VC", "tier": 1, "score": 84, "priority": "P1", "status": null, "dealFunnel": null, "owner": null, "lastTouch": null, "meetingDate": null, "nextAction": "Warm intro o outreach hiper-personalizado", "suggestedAction": "Nurture", "warmIntroSource": "Climate ecosystem / Greentown", "introContact": null, "whyNow": "Buen match climate infra ahora", "relationship": 1, "probability": 0.15, "autoScore": 47, "targetRaise": 250000, "category": "VC", "location": "Boston-based (firma climatetech)", "stageTicket": "Early-stage climate (ticket varía; no siempre público)", "compatibleModel": "Hardware+software climate/infra", "thesis": "Invierte en climatetech escalable", "fitGStrata": "• Utilities adjacency \n\n• Strong climate capital brand", "risks": "• Puede exigir CO2/mitigation framing fuerte • Water “non-energy” a veces compite por atención", "comparables": "Climate/energy tech", "partners": "Partners", "recentActivity": "Firma activa en climate investing", "scoreRationale": "84 – Excelente si enmarcas water as climate+infra"}, {"name": "Aramco Ventures", "website": "https://aramcoventures.com", "group": "Strategic CVC", "tier": 2, "score": 80, "priority": "P2", "status": null, "dealFunnel": null, "owner": null, "lastTouch": null, "meetingDate": null, "nextAction": "Outreach con caso de uso y comparables", "suggestedAction": "Nurture", "warmIntroSource": "Industrial / climate network", "introContact": null, "whyNow": "Explorar acceso MENA y scale capital", "relationship": 1, "probability": 0.15, "autoScore": 45, "targetRaise": 250000, "category": "Corporate VC", "location": "Boston, MA (oficina en Greentown Labs, Somerville); también HQ en Arabia Saudita.", "stageTicket": "Semilla a growth (Seed–Serie D); gestiona múltiples fondos (~$7B AUM). Tickets muy altos (co-inversiones globales).", "compatibleModel": "Híbrido (energía, digital e industrial; apoya soluciones de bajas emisiones y almacenamiento).", "thesis": "Invierte en tecnologías estratégicas para Aramco: combustibles bajos en carbono, captura/gestión de carbono, hidrógeno, energía renovable y eficiencia, así como innovación fuera del sector (Prosperity7).", "fitGStrata": "- Fuerte expertise en energía/chemicals (coincide si G-Strata ofrece eficiencia/tecnología aplicable).\n- Invierte en soluciones climate-tech a gran escala (e.g. captura carbono).\n- Acceso a mercado saudí/MENA y soporte técnico-operativo amplio.", "risks": "- Sector petróleo/gas (menor foco en agua/infra genérico).\n- Estructura de múltiples fondos (prosperidad vs. estratégico) puede dispersar enfoque.\n- Si G-Strata es muy niche hardware, podría ser menos prioritario.", "comparables": "Boston Metal (acero verde); Oxymem (membranas para tratamiento de aguas residuales); GraphEnergyTech (paneles solares de grafeno); Carbon Clean (captura carbono).", "partners": "Mahdi Aladel – CEO Aramco Ventures; Zayed Alamri – Exec. MD Strategic Venturing; Bruce Niven – CIO; Jim Sledzik – MD (N. América).", "recentActivity": "Ha desplegado varios fondos (Sostenibilidad, Digital/Industrial, Prosperity7) desde 2020. Ej.: Series F en Pilot (plataforma IA, 2024) y lideró rondas en startups de captura y energía limpia (últimos 2 años).", "scoreRationale": "80 – Gran escala y recursos (7B AUM), amplia red global, enfoque en energías renovables y eficiencia que podría beneficiar a G-Strata; modelo híbrido alineado. Menos afinidad vertical directa en agua, pero potencial solapamiento en eficiencia/clima."}, {"name": "NextView Ventures", "website": "https://www.nextview.vc", "group": "VC", "tier": 2, "score": 78, "priority": "P2", "status": null, "dealFunnel": null, "owner": null, "lastTouch": null, "meetingDate": null, "nextAction": "Outreach + follow-up en 5–7 días", "suggestedAction": "Nurture", "warmIntroSource": "Boston network / targeted outreach", "introContact": null, "whyNow": "Útil para syndicate y narrativa ROI", "relationship": 1, "probability": 0.15, "autoScore": 44, "targetRaise": 250000, "category": "VC", "location": "Boston (HQ)", "stageTicket": "Seed; check flexible (≈$400K–$4M)", "compatibleModel": "SaaS/híbrido si hay wedge claro", "thesis": "Seed generalista con fortaleza en pre-traction→post-rev", "fitGStrata": "• Puede ayudar a narrativa “risk+ROI” \n\n• Útil para syndicate", "risks": "• Menos “water-direct” • Puede preferir loops más rápidos", "comparables": "SaaS/enterprise; (infra-adj ocasional)", "partners": "Partners", "recentActivity": "Publicación sobre check flexibility", "scoreRationale": "78 – Buen ticket y liderazgo posible, vertical water menos directo"}, {"name": "General Catalyst", "website": "https://www.generalcatalyst.com", "group": "VC", "tier": 2, "score": 77, "priority": "P2", "status": null, "dealFunnel": null, "owner": null, "lastTouch": null, "meetingDate": null, "nextAction": "Outreach + follow-up en 5–7 días", "suggestedAction": "Nurture", "warmIntroSource": "Boston network / targeted outreach", "introContact": null, "whyNow": "Marca fuerte si consigues intro", "relationship": 1, "probability": 0.15, "autoScore": 44, "targetRaise": 250000, "category": "VC", "location": "Cambridge-based", "stageTicket": "Multi-stage (Seed possible)", "compatibleModel": "Industrial/infra possible", "thesis": "Ha mostrado interés en resiliencia/industrial/critical systems", "fitGStrata": "• Credibilidad US \n\n• Infra narrative", "risks": "• Puede preferir rounds grandes / ownership • Competencia interna por atención", "comparables": "Industrial / critical systems (p.ej. Re:Build)", "partners": "Partners", "recentActivity": "2024+ industrial thesis signal", "scoreRationale": "77 – Marca + industrial lens, pero no “seed-only”"}, {"name": "MassVentures (MV Capital)", "website": "https://www.mass-ventures.com", "group": "VC", "tier": 2, "score": 76, "priority": "P2", "status": null, "dealFunnel": null, "owner": null, "lastTouch": null, "meetingDate": null, "nextAction": "Outreach + follow-up en 5–7 días", "suggestedAction": "Nurture", "warmIntroSource": "MA programs / Boston network", "introContact": null, "whyNow": "Opción MA deeptech si avanzas presencia local", "relationship": 1, "probability": 0.15, "autoScore": 43, "targetRaise": 250000, "category": "VC (quasi-public)", "location": "Massachusetts/Boston-area; invierte en deep tech MA", "stageTicket": "Seed (ticket caso a caso; no siempre público)", "compatibleModel": "Deep tech/hard tech friendly", "thesis": "Seed para spinouts/early deep tech MA", "fitGStrata": "• Excelente para “hard science + pilots” \n\n• Credencial MA", "risks": "• Puede requerir entidad/operación MA • Procesos/time-to-close", "comparables": "Deeptech MA", "partners": "Equipo MV", "recentActivity": "Programa activo “seed investment”", "scoreRationale": "76 – Muy compatible con deeptech, útil si incorporas presencia MA"}, {"name": ".406 Ventures", "website": "https://www.406ventures.com", "group": "VC", "tier": 2, "score": 75, "priority": "P2", "status": null, "dealFunnel": null, "owner": null, "lastTouch": null, "meetingDate": null, "nextAction": "Outreach + follow-up en 5–7 días", "suggestedAction": "Nurture", "warmIntroSource": "Boston network / targeted outreach", "introContact": null, "whyNow": "Fit regulated y enterprise adjacente", "relationship": 1, "probability": 0.15, "autoScore": 43, "targetRaise": 250000, "category": "VC", "location": "Boston", "stageTicket": "Seed–A (ticket no siempre público)", "compatibleModel": "Infra/enterprise & regulated", "thesis": "Enterprise + sectores regulados", "fitGStrata": "• Habla “regulated ops” • Risk/ROI", "risks": "• Puede evitar hardware-heavy", "comparables": "Security/data/infra", "partners": "Partners", "recentActivity": "Activo", "scoreRationale": "75 – Regulated + infra buyer fit, water no directo"}, {"name": "CRH Ventures", "website": "https://www.crh.com/ventures", "group": "Strategic CVC", "tier": 2, "score": 75, "priority": "P2", "status": null, "dealFunnel": null, "owner": null, "lastTouch": null, "meetingDate": null, "nextAction": "Outreach con caso de uso y comparables", "suggestedAction": "Nurture", "warmIntroSource": "Industrial / climate network", "introContact": null, "whyNow": "Comparables infra agua relevantes", "relationship": 1, "probability": 0.15, "autoScore": 43, "targetRaise": 250000, "category": "Corporate VC", "location": "Boston, MA (invierte en Boston; e.g. VODA.ai es startup local). CVC de gigante construcción/infra.", "stageTicket": "Series A/B (prefiere scale-ups) (ej.: Series A en VODA.ai); tickets medios (rondas varias).", "compatibleModel": "Híbrido (ConTech: combina IA/software con hardware de infraestructura).", "thesis": "Innovación en ConTech/Sustainability para construcción e infra; eficiencia y sostenibilidad (materiales, IoT, IA en infra).", "fitGStrata": "- Foco en construcción/infra sostenible (caso FIDO, VODA).\n- Experiencia con tecnologías hibridas (sensores+IA en infra).\n- Red global en sector construcción/infra (Oldcastle, etc.).", "risks": "- Enfoque principal en materiales construcción (no minería/agua pura).\n- CVC reciente (2022), track record limitado.\n- Invierte en etapas más avanzadas (Series A+).\n- Exige sinergias con negocio CRH (p.ej. Oldcastle).", "comparables": "FIDO AI (detección IA de fugas de agua); VODA.ai (analítica de infra hídrica); CityLogix (IA en gestión de activos infra); Carbon Upcycling (cemento bajo carbono).", "partners": "Eduardo Gómez Mendoza – Head of CRH Ventures; Cameron Spek – Inversor de capital riesgo.", "recentActivity": "Oct 2025: lideró Serie A en VODA.ai (Boston, analítica agua); Jun 2025: participó en ronda de Carbon Upcycling (cemento verde).", "scoreRationale": "75 – Buena afinidad con infra/industrial (materiales, sostenibilidad); invierte en hibridaciones relevantes (FIDO, VODA); pero enfoque centrado en construcción, etapas tardías."}, {"name": "Boston Seed", "website": "https://bostonseed.com", "group": "VC", "tier": 2, "score": 74, "priority": "P2", "status": null, "dealFunnel": null, "owner": null, "lastTouch": null, "meetingDate": null, "nextAction": "Outreach + follow-up en 5–7 días", "suggestedAction": "Nurture", "warmIntroSource": "Boston network / targeted outreach", "introContact": null, "whyNow": "Opción local Boston seed", "relationship": 1, "probability": 0.15, "autoScore": 42, "targetRaise": 250000, "category": "VC", "location": "“Built in Boston / anchored in Boston”", "stageTicket": "Seed (ticket no publicado en home)", "compatibleModel": "SaaS/híbrido (según casos)", "thesis": "Seed-stage, generalista, Boston-first", "fitGStrata": "• Boston network \n\n• Early stage", "risks": "• Puede ser más software/generalista • Ticket/lead no claro públicamente", "comparables": "(depende portfolio)", "partners": "Team", "recentActivity": "News/portfolio en sitio", "scoreRationale": "74 – Boston real + Seed, pero fit water/industrial variable"}, {"name": "Pillar VC", "website": "https://www.pillar.vc", "group": "VC", "tier": 2, "score": 73, "priority": "P2", "status": null, "dealFunnel": null, "owner": null, "lastTouch": null, "meetingDate": null, "nextAction": "Outreach + follow-up en 5–7 días", "suggestedAction": "Nurture", "warmIntroSource": "Boston network / targeted outreach", "introContact": null, "whyNow": "Puede ayudar en enterprise wedge", "relationship": 1, "probability": 0.15, "autoScore": 42, "targetRaise": 250000, "category": "VC", "location": "Boston (presencia real)", "stageTicket": "Seed/Series A (ticket no siempre público)", "compatibleModel": "Hybrid ok (si story enterprise fuerte)", "thesis": "Early-stage, B2B/enterprise, Boston", "fitGStrata": "• Go-to-market help \n\n• Boston network", "risks": "• Puede pedir señales US traction", "comparables": "Enterprise / infra-adj", "partners": "Partners", "recentActivity": "Activo", "scoreRationale": "73 – Útil para enterprise, water-direct no garantizado"}, {"name": "Accomplice", "website": "https://www.accomplice.co", "group": "VC", "tier": 2, "score": 72, "priority": "P2", "status": null, "dealFunnel": null, "owner": null, "lastTouch": null, "meetingDate": null, "nextAction": "Outreach + follow-up en 5–7 días", "suggestedAction": "Nurture", "warmIntroSource": "Boston founders / network", "introContact": null, "whyNow": "Buen seed syndicate según partner", "relationship": 1, "probability": 0.15, "autoScore": 41, "targetRaise": 250000, "category": "VC", "location": "Cambridge (seed-led)", "stageTicket": "Seed-led (ticket no publicado consistentemente)", "compatibleModel": "SaaS/híbrido si wedge grande", "thesis": "Seed-led generalista", "fitGStrata": "• Buen syndicate seed \n\n• Operador-friendly", "risks": "• Puede preferir software velocity • Water infra ciclos largos", "comparables": "(varía)", "partners": "Partners", "recentActivity": "Actividad continua", "scoreRationale": "72 – Boston seed fuerte, vertical fit depende del partner"}, {"name": "National Grid Partners", "website": "https://www.nationalgrid.com/innovation/national-grid-partners", "group": "Strategic CVC", "tier": 2, "score": 70, "priority": "P2", "status": null, "dealFunnel": null, "owner": null, "lastTouch": null, "meetingDate": null, "nextAction": "Outreach con caso de uso y comparables", "suggestedAction": "Nurture", "warmIntroSource": "Industrial / climate network", "introContact": null, "whyNow": "Explorar ángulo utilities energía", "relationship": 1, "probability": 0.15, "autoScore": 40, "targetRaise": 250000, "category": "Strategic CVC", "location": "Boston, MA (equipo y oficinas en Boston). Venture de la utility National Grid.", "stageTicket": "Seed a crecimiento (fuerte en early/growth; e.g. Series C Omnidian); tickets grandes (Series B/C).", "compatibleModel": "Híbrido (digital + hardware de red; apoya IA industrial y sensores).", "thesis": "Modernización de la red eléctrica: descarbonización, integración renovables, IA y digitalización operativa de utilities.", "fitGStrata": "- Enfoque energía/utilities (parcialmente relevante si G-Strata provee IA/sensores aplicables).\n- Experiencia en IoT/IA en infraestructura (LineVision, Omnidian).\n- Acceso a red de grandes utilities, pilotos de energía.", "risks": "- Sector principal energía (poca afinidad agua/minería).\n- Stage alto (Series B/C, G-Strata es temprano).\n- Mucha competencia por atención corporate grande.", "comparables": "AiDash (IA satelital para activos); Amperon (pronósticos energía); LineVision (sensores LiDAR para líneas de energía); Omnidian (servicios SaaS para gestión de servicios energéticos).", "partners": "Steve Smith – President, NGP; Pradeep Tagare – Head of Investments; Aaron Panzer – Director, Venture Acceleration.", "recentActivity": "Abr 2025: participó en Serie C de Omnidian (gestión de servicios energéticos); invierte en IA para energía (fondo $100M IA en energía).", "scoreRationale": "70 – Fuerte expertise en energía/IA (fit de modelo híbrido) con portafolio reciente relevante; menor alineación en agua/infra no-energía, etapa de inversión más avanzada."}, {"name": "Hyperplane Venture Capital", "website": "https://www.hyperplane.vc", "group": "VC", "tier": 3, "score": 63, "priority": "P3", "status": null, "dealFunnel": null, "owner": null, "lastTouch": null, "meetingDate": null, "nextAction": "Nurture con contenido + comentar posts", "suggestedAction": "Nurture", "warmIntroSource": "Boston network / targeted outreach", "introContact": null, "whyNow": "Solo si data moat se vuelve central", "relationship": 1, "probability": 0.15, "autoScore": 37, "targetRaise": 250000, "category": "VC", "location": "Boston", "stageTicket": "Seed (ticket no publicado)", "compatibleModel": "Data/AI-driven", "thesis": "AI/data-first", "fitGStrata": "• Si vendes “unique measured dataset”", "risks": "• Objeción hardware/field ops", "comparables": "AI/data startups", "partners": "Partners", "recentActivity": "Activo", "scoreRationale": "63 – Si el “data moat” domina; hardware puede frenar"}, {"name": "Glasswing Ventures", "website": "https://glasswing.vc", "group": "VC", "tier": 3, "score": 62, "priority": "P3", "status": null, "dealFunnel": null, "owner": null, "lastTouch": null, "meetingDate": null, "nextAction": "Nurture con contenido + comentar posts", "suggestedAction": "Nurture", "warmIntroSource": "AI ecosystem", "introContact": null, "whyNow": "Adjacent AI, no prioridad inmediata", "relationship": 1, "probability": 0.15, "autoScore": 36, "targetRaise": 250000, "category": "VC", "location": "Boston", "stageTicket": "Seed–A", "compatibleModel": "Enterprise AI", "thesis": "AI for enterprise", "fitGStrata": "• AI story + enterprise", "risks": "• Pilotos largos; hardware complexity", "comparables": "Enterprise AI", "partners": "Partners", "recentActivity": "Activo", "scoreRationale": "62 – Adjacent AI; water/field ops puede ser long shot"}, {"name": "Link Ventures / Link Studio", "website": "https://www.linkventures.com", "group": "VC", "tier": 3, "score": 60, "priority": "P3", "status": null, "dealFunnel": null, "owner": null, "lastTouch": null, "meetingDate": null, "nextAction": "Nurture con contenido + comentar posts", "suggestedAction": "Nurture", "warmIntroSource": "MIT ecosystem / founders", "introContact": null, "whyNow": "Solo si posicionas AI core fuerte", "relationship": 1, "probability": 0.15, "autoScore": 35, "targetRaise": 250000, "category": "VC/Studio", "location": "Cambridge (BuiltInBoston lista)", "stageTicket": "Early-stage (ticket no claro públicamente)", "compatibleModel": "Compute+studio; AI-first", "thesis": "AI-from-MIT/Harvard", "fitGStrata": "• AI talent + ecosystem", "risks": "• Puede ser “AI-only” y menos infra/field", "comparables": "AI startups", "partners": "Dave Blundin (founder)", "recentActivity": "Presencia pública activa", "scoreRationale": "60 – Interesante si posicionas AI core; water/infra es adjacente"}, {"name": "Rhapsody Venture Partners", "website": "https://rhapsodyvp.com", "group": "VC", "tier": 3, "score": 55, "priority": "P3", "status": null, "dealFunnel": null, "owner": null, "lastTouch": null, "meetingDate": null, "nextAction": "Nurture con contenido + comentar posts", "suggestedAction": "Nurture", "warmIntroSource": "MIT / hardtech network", "introContact": null, "whyNow": "Validar actividad antes de mover tiempo", "relationship": 1, "probability": 0.15, "autoScore": 33, "targetRaise": 250000, "category": "VC", "location": "Cambridge", "stageTicket": "Early/seed (según perfiles)", "compatibleModel": "Hardtech possible", "thesis": "Hardtech/early stage", "fitGStrata": "• Si hay fit hardtech", "risks": "• Falta claridad pública de ticket/actividad", "comparables": "(varía)", "partners": "Partners", "recentActivity": "Actividad incierta públicamente", "scoreRationale": "55 – Necesita ver recency + check size"}, {"name": "BHP Ventures", "website": "https://www.bhp.com/what-we-do/innovation/bhp-ventures", "group": "Strategic CVC", "tier": 3, "score": 50, "priority": "P3", "status": null, "dealFunnel": null, "owner": null, "lastTouch": null, "meetingDate": null, "nextAction": "Monitorear y activar más adelante", "suggestedAction": "Nurture", "warmIntroSource": "Industrial / climate network", "introContact": null, "whyNow": "Baja prioridad salvo caso minero claro", "relationship": 1, "probability": 0.15, "autoScore": 30, "targetRaise": 250000, "category": "Corporate VC", "location": "Presencia global (Australia/EEUU). Invierte en innovación minera; no oficina específica en Boston.", "stageTicket": "Series A (emerging tech); tickets grandes acorde a tecnología minera.", "compatibleModel": "Híbrido (minería/energía; apoya hardware + IA industrial).", "thesis": "Soluciones tecnológicas para operaciones mineras más seguras y sostenibles: material crítico, descarbonización del acero, filtración de agua, energías renovables, IA para exploración.", "fitGStrata": "- Sector minería (baja correlación con segmento agua/infra de G-Strata).\n- Foco en fases de crecimiento industrial, no seed puro.\n- Menor énfasis en redes/comunidades startup (enfocado en colaboraciones industriales).", "risks": "- Foco principal en minería y materiales, no utilities de agua\n- Prefiere tecnologías más maduras (post-Seed / Series A+)\n- Procesos corporativos lentos y altamente estratégicos\n- Baja probabilidad de liderar un Seed round\n- Pilotos largos y costosos", "comparables": "ZwitterCo (membranas para tratamiento agua industrial); FieldAI (IA para robótica en minas); SiTration (recuperación metales críticos); Ascend Elements (materiales baterías reciclables).", "partners": "(No se indicó roles específicos en USA; equipo global de BHP Ventures).", "recentActivity": "2024: lanzó CTAP (Climate Transition Action Plan) con colaboraciones de BHP Ventures; inversiones selectas en tecnologías de agua y energía (ver portafolio en BHP Insights).", "scoreRationale": "50 – Orientación minera/aplicaciones específicas (agua de proceso en minería); descarbonización y eficiencia relevante pero sin enfoque en agua/infra general. Monitorizado como posible aliado de medio/long. plazo."}, {"name": "Vale Ventures", "website": "https://vale.com/ventures", "group": "Strategic CVC", "tier": 3, "score": 45, "priority": "P3", "status": null, "dealFunnel": null, "owner": null, "lastTouch": null, "meetingDate": null, "nextAction": "Monitorear y activar más adelante", "suggestedAction": "Nurture", "warmIntroSource": "Industrial / climate network", "introContact": null, "whyNow": "Baja prioridad salvo fit minero específico", "relationship": 1, "probability": 0.15, "autoScore": 28, "targetRaise": 250000, "category": "Corporate VC", "location": "Presencia global (Brasil); ha invertido en startups de Boston (p.ej. Boston Metal, MOE acero verde).", "stageTicket": "Series A+ (growth stage en minería/sostenibilidad); tickets medianos-altos.", "compatibleModel": "Híbrido (tecnología minera con componentes físico+digital).", "thesis": "Innovación en minería sostenible: descarbonización del acero, economía circular en minería, minas inteligentes, captura carbono.", "fitGStrata": "- Sector minería y acero (difícil convergencia con agua/infra industrial de G-Strata).\n- Interés en descarbonización e innovación industrial (p.ej. Mantel) que puede coincidir parcialmente.\n- Acceso a mercados mineros (reducción emisiones) y recursos minerales.", "risks": "- Sector muy especializado en minería (alineación vertical baja).\n- Probable enfoque en etapas avanzadas (Series A+).\n- Fuerte foco geográfico/regional (LatAm/Australia).\n- Riesgo de solapamiento bajo con G-Strata (agua/energía general).", "comparables": "Boston Metal (acero verde, MOE); Mantel Capture (captura de CO₂ en calor industrial); Allonnia (biotech para residuos); Electrified Thermal Solutions (almacenamiento térmico baja CO₂).", "partners": "Bruno Arcadier – Head de Vale Ventures; Lucas Grossi – CFO Vale (socio estratégico); Talia Lemos – Innovación (Vale Ventures).", "recentActivity": "Jul 2023: apoyó ronda en Electrified Thermal Solutions (reemplazo de gas natural); Nov 2023: lideró inversión en Mantel (captura carbono).", "scoreRationale": "45 – Poca afinidad vertical (minería específica); aunque comparte temas de sostenibilidad, su foco en acero/metalurgia limita el encaje con G-Strata. Poca actividad reciente global (solo 2 inversiones principales)."}];
+
+let filtered = [...DATA];
+let sortCol = 'score', sortDir = -1;
+
+function init() {
+  populateFilters();
+  document.getElementById('filterTier').addEventListener('change', applyFilters);
+  document.getElementById('filterGroup').addEventListener('change', applyFilters);
+  document.getElementById('filterOwner').addEventListener('change', applyFilters);
+  document.getElementById('searchBox').addEventListener('input', applyFilters);
+  document.getElementById('modalOverlay').addEventListener('click', e => { if(e.target===e.currentTarget) closeModal(); });
+  document.querySelectorAll('thead th[data-sort]').forEach(th => {
+    th.addEventListener('click', () => {
+      const col = th.dataset.sort;
+      if(sortCol===col) sortDir*=-1; else { sortCol=col; sortDir=-1; }
+      render();
+    });
+  });
+  applyFilters();
+}
+
+function populateFilters() {
+  const groups = [...new Set(DATA.map(d=>d.group).filter(Boolean))].sort();
+  const owners = [...new Set(DATA.map(d=>d.owner).filter(Boolean))].sort();
+  const gSel = document.getElementById('filterGroup');
+  const oSel = document.getElementById('filterOwner');
+  groups.forEach(g => { const o=document.createElement('option'); o.value=g; o.textContent=g; gSel.appendChild(o); });
+  owners.forEach(ow => { const o=document.createElement('option'); o.value=ow; o.textContent=ow; oSel.appendChild(o); });
+}
+
+function applyFilters() {
+  const tier = document.getElementById('filterTier').value;
+  const group = document.getElementById('filterGroup').value;
+  const owner = document.getElementById('filterOwner').value;
+  const search = document.getElementById('searchBox').value.toLowerCase();
+  filtered = DATA.filter(d => {
+    if(tier && d.tier!=tier) return false;
+    if(group && d.group!==group) return false;
+    if(owner && d.owner!==owner) return false;
+    if(search && !d.name.toLowerCase().includes(search) && !(d.category||'').toLowerCase().includes(search)) return false;
+    return true;
+  });
+  render();
+}
+
+function render() {
+  renderKPIs();
+  renderFunnel();
+  renderKanban();
+  renderTable();
+  renderCharts();
+}
+
+function renderKPIs() {
+  const total = filtered.length;
+  const p1 = filtered.filter(d=>d.priority==='P1').length;
+  const meetings = filtered.filter(d=>d.status==='Meeting scheduled').length;
+  const totalRaise = filtered.reduce((s,d)=>s+(d.targetRaise||0),0);
+  const avgScore = total ? Math.round(filtered.reduce((s,d)=>s+(d.score||0),0)/total) : 0;
+  const weighted = filtered.reduce((s,d)=>s+(d.targetRaise||0)*(d.probability||0),0);
+  document.getElementById('kpis').innerHTML = `
+    <div class="kpi accent"><div class="label">Total Targets</div><div class="value">${total}</div><div class="sub">investors tracked</div></div>
+    <div class="kpi green"><div class="label">P1 Targets</div><div class="value">${p1}</div><div class="sub">top priority</div></div>
+    <div class="kpi blue"><div class="label">Meetings</div><div class="value">${meetings}</div><div class="sub">scheduled</div></div>
+    <div class="kpi yellow"><div class="label">Pipeline Value</div><div class="value">$${(totalRaise/1e6).toFixed(1)}M</div><div class="sub">total target raise</div></div>
+    <div class="kpi cyan"><div class="label">Avg Score</div><div class="value">${avgScore}</div><div class="sub">fit score (0-100)</div></div>
+    <div class="kpi orange"><div class="label">Weighted Pipeline</div><div class="value">$${Math.round(weighted/1000)}K</div><div class="sub">probability-adjusted</div></div>
+  `;
+}
+
+function renderFunnel() {
+  const stages = ['Cold','Warm','Meeting','IC','Close'];
+  const colors = ['#3b82f6','#f97316','#8b5cf6','#06b6d4','#22c55e'];
+  const counts = stages.map(s=>filtered.filter(d=>d.dealFunnel===s).length);
+  const amounts = stages.map(s=>filtered.filter(d=>d.dealFunnel===s).reduce((a,d)=>a+(d.targetRaise||0),0));
+  const max = Math.max(...counts,1);
+  document.getElementById('funnelChart').innerHTML = stages.map((s,i) => `
+    <div class="funnel-bar">
+      <div class="funnel-label">${s}</div>
+      <div class="funnel-track">
+        <div class="funnel-fill" style="width:${Math.max(counts[i]/max*100,8)}%;background:${colors[i]}">
+          ${counts[i]} <span class="funnel-count">investors</span>
+        </div>
+        <div class="funnel-amount">$${(amounts[i]/1000).toFixed(0)}K</div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function scoreClass(s) { return s>=80?'score-high':s>=70?'score-mid':'score-low'; }
+
+function renderKanban() {
+  const stages = ['Cold','Warm','Meeting','IC','Close'];
+  const colors = ['var(--blue)','var(--orange)','var(--accent2)','var(--cyan)','var(--green)'];
+  document.getElementById('kanban').innerHTML = stages.map((s,i) => {
+    const items = filtered.filter(d=>d.dealFunnel===s);
+    return `<div class="kanban-col">
+      <h4 style="border-bottom:2px solid ${colors[i]};padding-bottom:8px">${s} <span class="badge">${items.length}</span></h4>
+      ${items.map(d=>`<div class="kanban-card" onclick="openModal('${d.name.replace(/'/g,"\\'")}')">
+        <div class="card-name">${d.name}</div>
+        <div class="card-meta"><span>${d.group||''}</span><span class="${scoreClass(d.score)}">${d.score}</span></div>
+      </div>`).join('')}
+    </div>`;
+  }).join('');
+}
+
+function funnelPill(f) {
+  const cls = {'Cold':'pill-cold','Warm':'pill-warm','Meeting':'pill-meeting','IC':'pill-ic','Close':'pill-close'}[f]||'';
+  return `<span class="pill ${cls}">${f||'—'}</span>`;
+}
+
+function renderTable() {
+  const sorted = [...filtered].sort((a,b) => {
+    let va=a[sortCol], vb=b[sortCol];
+    if(va==null) return 1; if(vb==null) return -1;
+    if(typeof va==='string') return va.localeCompare(vb)*sortDir;
+    return (va-vb)*sortDir;
+  });
+  document.getElementById('tableBody').innerHTML = sorted.map(d => `
+    <tr onclick="openModal('${d.name.replace(/'/g,"\\'")}');" style="cursor:pointer">
+      <td><strong>${d.website?`<a href="${d.website}" target="_blank" onclick="event.stopPropagation()">${d.name}</a>`:d.name}</strong></td>
+      <td><span class="pill ${d.group==='Strategic CVC'?'pill-cvc':'pill-vc'}">${d.group||'—'}</span></td>
+      <td>${d.tier||'—'}</td>
+      <td><strong class="${scoreClass(d.score)}">${d.score||'—'}</strong></td>
+      <td><span class="pill ${d.priority==='P1'?'pill-p1':'pill-p2'}">${d.priority||'—'}</span></td>
+      <td>${funnelPill(d.dealFunnel)}</td>
+      <td>${d.status||'—'}</td>
+      <td>${d.owner||'—'}</td>
+      <td>${d.probability?Math.round(d.probability*100)+'%':'—'}</td>
+      <td style="max-width:200px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${d.nextAction||'—'}</td>
+    </tr>
+  `).join('');
+}
+
+function renderCharts() {
+  renderScoreGroupChart();
+  renderOwnerChart();
+  renderPriorityChart();
+}
+
+let charts = {};
+function getOrCreate(id, type, cfg) {
+  if(charts[id]) charts[id].destroy();
+  charts[id] = new Chart(document.getElementById(id), {type,...cfg});
+}
+
+function renderScoreGroupChart() {
+  const groups = [...new Set(filtered.map(d=>d.group).filter(Boolean))];
+  const data = groups.map(g => {
+    const items = filtered.filter(d=>d.group===g);
+    return Math.round(items.reduce((s,d)=>s+(d.score||0),0)/items.length);
+  });
+  const colors = groups.map(g=>g.includes('CVC')?'#06b6d4':'#6366f1');
+  getOrCreate('chartScoreGroup','bar',{
+    data:{labels:groups,datasets:[{data,backgroundColor:colors,borderRadius:6,barThickness:32}]},
+    options:{indexAxis:'y',responsive:true,plugins:{legend:{display:false}},scales:{x:{grid:{color:'#2a2d3a'},ticks:{color:'#9ca3af'}},y:{grid:{display:false},ticks:{color:'#e4e4e7',font:{size:11}}}}}
+  });
+}
+
+function renderOwnerChart() {
+  const owners = [...new Set(filtered.map(d=>d.owner).filter(Boolean))];
+  const data = owners.map(o=>filtered.filter(d=>d.owner===o).length);
+  const colors = ['#6366f1','#8b5cf6','#06b6d4','#f97316'];
+  getOrCreate('chartOwner','doughnut',{
+    data:{labels:owners,datasets:[{data,backgroundColor:colors.slice(0,owners.length),borderWidth:0}]},
+    options:{responsive:true,plugins:{legend:{position:'bottom',labels:{color:'#e4e4e7',padding:12,font:{size:12}}}}}
+  });
+}
+
+function renderPriorityChart() {
+  const priorities = ['P1','P2'];
+  const data = priorities.map(p=>filtered.filter(d=>d.priority===p).length);
+  getOrCreate('chartPriority','doughnut',{
+    data:{labels:priorities,datasets:[{data,backgroundColor:['#ef4444','#eab308'],borderWidth:0}]},
+    options:{responsive:true,plugins:{legend:{position:'bottom',labels:{color:'#e4e4e7',padding:12,font:{size:12}}}}}
+  });
+}
+
+function openModal(name) {
+  const d = DATA.find(x=>x.name===name);
+  if(!d) return;
+  const modal = document.getElementById('modal');
+  modal.innerHTML = `
+    <button class="modal-close" onclick="closeModal()">&times;</button>
+    <h2>${d.name}</h2>
+    <div class="modal-sub">${d.website?`<a href="${d.website}" target="_blank">${d.website}</a>`:''}  &bull; ${d.group||''} &bull; ${d.location||''}</div>
+    <div class="modal-grid">
+      <div class="modal-field"><div class="field-label">Score</div><div class="field-value"><strong class="${scoreClass(d.score)}">${d.score}</strong> — ${d.scoreRationale||''}</div></div>
+      <div class="modal-field"><div class="field-label">Priority / Tier</div><div class="field-value">${d.priority||'—'} / Tier ${d.tier||'—'}</div></div>
+      <div class="modal-field"><div class="field-label">Deal Funnel</div><div class="field-value">${funnelPill(d.dealFunnel)}</div></div>
+      <div class="modal-field"><div class="field-label">Status</div><div class="field-value">${d.status||'—'}</div></div>
+      <div class="modal-field"><div class="field-label">Owner</div><div class="field-value">${d.owner||'—'}</div></div>
+      <div class="modal-field"><div class="field-label">Probability</div><div class="field-value">${d.probability?Math.round(d.probability*100)+'%':'—'}</div></div>
+      <div class="modal-field"><div class="field-label">Target Raise</div><div class="field-value">$${d.targetRaise?d.targetRaise.toLocaleString():'—'}</div></div>
+      <div class="modal-field"><div class="field-label">Relationship</div><div class="field-value">${d.relationship||'—'} / 5</div></div>
+    </div>
+    <div class="modal-field"><div class="field-label">Stage / Ticket</div><div class="field-value">${d.stageTicket||'—'}</div></div>
+    <div class="modal-field"><div class="field-label">Compatible Model</div><div class="field-value">${d.compatibleModel||'—'}</div></div>
+    <div class="modal-field"><div class="field-label">Thesis</div><div class="field-value">${d.thesis||'—'}</div></div>
+    <div class="modal-field"><div class="field-label">Fit with G-Strata</div><div class="field-value">${(d.fitGStrata||'—').replace(/\n/g,'<br>')}</div></div>
+    <div class="modal-field"><div class="field-label">Risks / Objections</div><div class="field-value">${(d.risks||'—').replace(/\n/g,'<br>')}</div></div>
+    <div class="modal-field"><div class="field-label">Why Now?</div><div class="field-value">${d.whyNow||'—'}</div></div>
+    <div class="modal-field"><div class="field-label">Next Action</div><div class="field-value">${d.nextAction||'—'}</div></div>
+    <div class="modal-field"><div class="field-label">Warm Intro Source</div><div class="field-value">${d.warmIntroSource||'—'}</div></div>
+    <div class="modal-field"><div class="field-label">Partners / Contacts</div><div class="field-value">${(d.partners||'—').replace(/\n/g,'<br>')}</div></div>
+    <div class="modal-field"><div class="field-label">Recent Activity</div><div class="field-value">${(d.recentActivity||'—').replace(/\n/g,'<br>')}</div></div>
+    <div class="modal-field"><div class="field-label">Comparables</div><div class="field-value">${(d.comparables||'—').replace(/\n/g,'<br>')}</div></div>
+  `;
+  document.getElementById('modalOverlay').classList.add('active');
+}
+
+function closeModal() {
+  document.getElementById('modalOverlay').classList.remove('active');
+}
+
+document.addEventListener('keydown', e => { if(e.key==='Escape') closeModal(); });
+
+init();
+</script>
+</body>
+</html>
